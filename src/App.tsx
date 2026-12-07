@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { createTracker, type Tracker } from './analytics'
+
+// Page views and clicks go to Vula's collector, which feeds the shared admin dashboard.
+const ANALYTICS_ENDPOINT = import.meta.env.VITE_ANALYTICS_ENDPOINT ?? 'https://vula-lac.vercel.app/api/track'
 
 type Accent = 'teal' | 'sand' | 'gold' | 'sage'
 
@@ -64,7 +68,7 @@ const rooms: Room[] = [
     titleEm: 'already working.',
     description: 'Growth capital makes more sense when you have direction, a system, and a clear reason for the investment.',
     cta: 'Explore Funding',
-    href: 'https://vula-lac.vercel.app',
+    href: 'https://vula-lac.vercel.app/?utm_source=juststart&utm_medium=referral&utm_campaign=capital-room',
     note: 'Funding for every stage of your business.',
     accent: 'sage',
     bg: 'https://iili.io/C1YvWMJ.jpg',
@@ -76,6 +80,20 @@ export default function App() {
   const [entered, setEntered] = useState(false)
   const [exiting, setExiting] = useState(false)
   const sectionRefs = useRef<(HTMLElement | null)[]>([])
+  const tracker = useRef<Tracker | null>(null)
+
+  useEffect(() => {
+    tracker.current = createTracker({ endpoint: ANALYTICS_ENDPOINT })
+    return () => {
+      tracker.current?.stop()
+      tracker.current = null
+    }
+  }, [])
+
+  // The entry screen counts as '/', and each room as its own page.
+  useEffect(() => {
+    tracker.current?.pageview(entered ? `/rooms/${rooms[activeIndex].id}` : '/')
+  }, [entered, activeIndex])
 
   useEffect(() => {
     if (!entered) return
@@ -113,7 +131,7 @@ export default function App() {
         <div className="entry__content">
           <p className="entry__label">Just Start</p>
           <h1 className="entry__title">Find your<br /><em>starting point.</em></h1>
-          <button className="entry__door" onClick={handleEnter} disabled={exiting}>
+          <button className="entry__door" onClick={handleEnter} disabled={exiting} data-track="enter">
             <span className="entry__door-frame">
               <span className="entry__door-text">Enter</span>
             </span>
@@ -134,6 +152,7 @@ export default function App() {
             className={`progress__dot progress__dot--${r.accent}${activeIndex === i ? ' active' : ''}`}
             onClick={() => scrollTo(i)}
             aria-label={r.eyebrow}
+            data-track={`dot-${r.id}`}
           />
         ))}
       </nav>
@@ -170,6 +189,7 @@ export default function App() {
               rel="noopener noreferrer"
               className={`door door--${room.accent}`}
               aria-label={`${room.cta} — ${room.eyebrow}`}
+              data-track={`door-${room.id}`}
             >
               <span className="door__inner">
                 <span className="door__cta">{room.cta}</span>
